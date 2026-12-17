@@ -18,6 +18,7 @@ const load = () => chrome.storage.local.get({
   'mode': 'bp',
   'notify-position': 'center',
   'notify-on-top': true,
+  'missed-alarms-enabled': true,
   'badge-enabled': true,
   'badge-color': '#1a73e8'
 }, prefs => {
@@ -27,6 +28,7 @@ const load = () => chrome.storage.local.get({
   document.getElementById('mode').value = prefs.mode;
   document.getElementById('notify-position').value = prefs['notify-position'];
   document.getElementById('notify-on-top').checked = prefs['notify-on-top'];
+  document.getElementById('missed-alarms-enabled').checked = prefs['missed-alarms-enabled'];
   document.getElementById('badge-enabled').checked = prefs['badge-enabled'];
   document.getElementById('badge-color').value = prefs['badge-color'];
   document.getElementById('badge-color').disabled = !prefs['badge-enabled'];
@@ -56,6 +58,7 @@ document.getElementById('save').addEventListener('submit', e => {
     'mode': document.getElementById('mode').value,
     'notify-position': document.getElementById('notify-position').value,
     'notify-on-top': document.getElementById('notify-on-top').checked,
+    'missed-alarms-enabled': document.getElementById('missed-alarms-enabled').checked,
     'badge-enabled': document.getElementById('badge-enabled').checked,
     'badge-color': document.getElementById('badge-color').value
   }, () => {
@@ -161,7 +164,7 @@ document.getElementById('import').addEventListener('click', () => {
     if (!['center', 'br', 'tr', 'random'].includes(clean['notify-position'])) {
       delete clean['notify-position'];
     }
-    for (const key of ['notify-on-top', 'badge-enabled']) {
+    for (const key of ['notify-on-top', 'missed-alarms-enabled', 'badge-enabled']) {
       if (typeof clean[key] !== 'boolean') {
         delete clean[key];
       }

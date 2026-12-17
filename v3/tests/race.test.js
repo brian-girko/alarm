@@ -245,7 +245,11 @@ const buildChrome = (storage, alarms) => ({
   storage: {local: storage.local, onChanged: storage.onChanged},
   alarms,
   windows: {
-    create: () => Promise.resolve({}),
+    created: [],
+    create(opts) {
+      this.created.push(opts);
+      return Promise.resolve({});
+    },
     update: () => Promise.resolve(),
     getCurrent: () => Promise.resolve({left: 0, top: 0, width: 800, height: 600})
   },
@@ -557,6 +561,8 @@ const scenarios = [
       ok(missed.length === 1, 'the expired once-slot was not reported as missed');
       ok(missed[0].name === 'alarm-x:0' && missed[0].when === past,
         'the missed record has the wrong identity');
+      ok(chrome.windows.created.length === 1,
+        'the missed summary window was not opened');
     }
   },
   {
@@ -756,6 +762,35 @@ const scenarios = [
       const mirror = storage.mirror();
       ok(mirror['alarm-bad:0'] && mirror['alarm-bad:0'].when > Date.now(),
         'the mirror slot was not re-anchored');
+    }
+  },
+  {
+    id: 17,
+    name: '17. disabled missed alarms drop expired entries without recording or opening the summary',
+    run: async workerPath => {
+      const {storage, alarms, chrome} = await loadWorker(workerPath);
+      const past = Date.now() - 60000;
+      storage.seed({
+        'alarms': [{id: 'alarm-x', name: 'coffee', repeat: 'once', time: {hours: 6, minutes: 0}}],
+        'alarms-storage': {
+          'alarm-x:0': {when: past},
+          'timer-1': {when: past}
+        },
+        'missed-alarms': [],
+        'missed-alarms-enabled': false
+      });
+      chrome.runtime.onMessage.fire({method: 'restore-alarms'}, {}, () => {});
+      await sleep(300);
+      await settle(storage);
+      ok(!alarms.map.has('alarm-x:0'), 'the expired once-slot was rebuilt and would ring');
+      ok(!alarms.map.has('timer-1'), 'the expired timer was rebuilt and would ring');
+      const mirror = storage.mirror();
+      ok(!mirror['alarm-x:0'] && !mirror['timer-1'],
+        'expired entries stayed in the mirror');
+      const missed = storage.read('missed-alarms') || [];
+      ok(missed.length === 0, 'disabled missed alarms recorded an entry');
+      ok(chrome.windows.created.length === 0,
+        'disabled missed alarms opened the summary window');
     }
   }
 ];

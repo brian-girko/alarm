@@ -174,8 +174,9 @@ const missedTitle = (defs, name) => {
 // resurrect already-fired occurrences as endless repeats. expired
 // non-periodic entries (once-slots, timers, snoozes) are appended to
 // "missed" so the user can review what came due while the browser was
-// closed instead of it vanishing silently
-const normalizeStorage = (defs, storage, missed = [], from = Date.now()) => {
+// closed instead of it vanishing silently (unless the user turned that
+// summary off, in which case expired entries are still dropped silently)
+const normalizeStorage = (defs, storage, missed = [], from = Date.now(), record = true) => {
   let changed = false;
   let fresh = 0; // missed records appended by this pass
   const ids = new Set(
@@ -220,15 +221,17 @@ const normalizeStorage = (defs, storage, missed = [], from = Date.now()) => {
         }
       }
       else {
-        const title = missedTitle(defs, name);
-        if (title && missed.some(m => m.name === name && m.when === info.when) === false) {
-          missed.push({
-            name,
-            title,
-            when: info.when, // epoch the slot was due
-            found: from // epoch this miss was detected
-          });
-          fresh += 1;
+        if (record) {
+          const title = missedTitle(defs, name);
+          if (title && missed.some(m => m.name === name && m.when === info.when) === false) {
+            missed.push({
+              name,
+              title,
+              when: info.when, // epoch the slot was due
+              found: from // epoch this miss was detected
+            });
+            fresh += 1;
+          }
         }
         delete storage[name];
       }
@@ -487,7 +490,8 @@ const alarms = {
     const prefs = await chrome.storage.local.get({
       'alarms-storage': {},
       'alarms': [],
-      'missed-alarms': []
+      'missed-alarms': [],
+      'missed-alarms-enabled': true
     });
     // storage is an untrusted boundary (imported preferences): repair the
     // shapes in place so the passes below cannot throw
@@ -499,7 +503,8 @@ const alarms = {
     // next missed append writes the cleaned list back
     prefs['missed-alarms'] = (Array.isArray(prefs['missed-alarms']) ? prefs['missed-alarms'] : [])
       .filter(m => m && typeof m === 'object');
-    const {fresh} = normalizeStorage(defs, storage, prefs['missed-alarms']);
+    const missedEnabled = prefs['missed-alarms-enabled'] !== false;
+    const {fresh} = normalizeStorage(defs, storage, prefs['missed-alarms'], Date.now(), missedEnabled);
     const entries = Object.entries(storage);
 
     // the normalized mirror is the whole truth: wipe the live set and
